@@ -1,9 +1,12 @@
+
+
 EPS = 1e-12
 
-
 def initial_triangle(points):
-    #wyliczenie wsp. takiego prostokata, ktory obejmuje cala chmure punktow
-    #stworzenie takiego trojkta, ktoy obejmuje powyzszy prostkat
+    """
+    wyliczenie wsp. takiego prostokata, ktory obejmuje cala chmure punktow
+    stworzenie takiego trojkta, ktoy obejmuje powyzszy prostkat
+    """
 
     min_x = min(p[0] for p in points)
     max_x = max(p[0] for p in points)
@@ -28,11 +31,9 @@ def orient(a, b, c):
     neg = a[1] * b[0] + b[1] * c[0] + c[1] * a[0]
     return pos - neg
 
-def convert_to_ccw(a, b, c, eps=EPS):
+def is_ccw(a, b, c, eps=EPS):
     """configures 3 points in ccw order"""
-    if orient(a, b, c) < -eps:
-        return a, c, b
-    return a, b, c
+    return orient(a, b, c) > -eps
 
 def is_inside(vertices, triangle, point, eps=EPS):
     """
@@ -52,7 +53,7 @@ def find_triangle_walk(vertices, triangles, active_triangles, neighbours, point)
     po tej samej stronie tórjkąta co znajduje sie szukany punkt i sprawdza dalej
     """
     #przesukiwanie od tyłu aby uniknąc wielu nieaktywnych trojkatow
-    i = -1
+    i = len(triangles)-1
     while not active_triangles[i]:
         i -= 1
     triangle = triangles[i]
@@ -65,8 +66,39 @@ def find_triangle_walk(vertices, triangles, active_triangles, neighbours, point)
         triangle_idx = neighbours[triangle_idx][neighbour]
         triangle = triangles[triangle_idx]
 
-def should_flip(t1, t2):
-    pass
+def in_circle(A, B, C, P, eps=EPS):
+    """sprawdzanie czy punkt nalezy do kola"""
+    ax, ay = A[0] - P[0], A[1] - P[1]
+    bx, by = B[0] - P[0], B[1] - P[1]
+    cx, cy = C[0] - P[0], C[1] - P[1]
+
+    D = (
+            (ax * ax + ay * ay) * (bx * cy - cx * by)
+            - (bx * bx + by * by) * (ax * cy - cx * ay)
+            + (cx * cx + cy * cy) * (ax * by - bx * ay)
+    )
+
+    return D > eps
+
+def should_flip(vertices, t1, t2):
+    for i in t1:
+        if not i in t2:
+            not_common_point = i
+            break
+    a, b, c = (vertices[item] for item in t2)
+    return in_circle(a,b,c,vertices[not_common_point])
+
+def replace_neighbours(neighbours, tr_idx, old_n, new_n):
+    if tr_idx is None:
+        return
+    n0, n1, n2 = neighbours[tr_idx]
+    if n0 == old_n:
+        neighbours[tr_idx] = (new_n, n1, n2)
+    elif n1 == old_n:
+        neighbours[tr_idx] = (n0, new_n, n2)
+    else:
+        neighbours[tr_idx] = (n0, n1, new_n)
+
 
 def triangulation_flipping(points):
     """
@@ -79,20 +111,110 @@ def triangulation_flipping(points):
     """
     A, B, C = initial_triangle(points)
     vertices = [A, B, C]
+    n = 2
     triangles = [(0, 1, 2)]
     active_triangles = [True]
     free_indexes = []
     neighbours = [(None, None, None)]
 
     # glowny algorytm
-
+    # dodawanie po jednym punkcie (przyrostowy algorytm)
     for point in points:
 
-        triangle_idx = find_triangle_walk(vertices, triangles, active_triangles, neighbours, point)
-        triangle = triangles[triangle_idx]
+        vertices.append(point)
+        n += 1
 
-        a, b, c = (vertices[i] for i in triangles[i])
+        # znalezienie trojkata zawierajacego punkt i leniwe usuniecie starego trojkata
+        triangle_idx = find_triangle_walk(vertices, triangles, active_triangles, neighbours, n)
+        i1, i2, i3 = (i for i in triangles[triangle_idx])
         a_neighbour, b_neighbour, c_neighbour = neighbours[triangle_idx]
         active_triangles[triangle_idx] = False
         free_indexes.append(triangle_idx)
+
+        #zainicjalizowanie nowych trojkatow powstałych z podzialu
+        tr1 = (i1, i2, n)
+        tr2 = (i1, n, i3)
+        tr3 = (n, i2, i3)
+        new_triangles = (tr1, tr2, tr3)
+
+        #wstawienei nowych trojkatow zgodnie z zasada leniwego usuwania i wolnych indeksow po usunietych trojkatach
+        indexes_of_new_triangles = []
+        for triangle in new_triangles:
+            if free_indexes:
+                i = free_indexes.pop()
+                indexes_of_new_triangles.append(i)
+                triangles[i] = triangle
+                active_triangles[i] = True
+            else:
+                triangles.append(triangle)
+                indexes_of_new_triangles.append(len(triangles) - 1)
+                neighbours.append(None)
+                active_triangles.append(True)
+
+        #definiowanie sasiadow dla nowych trojkatow powstalych z podzielonego trojkata
+        n1 = (indexes_of_new_triangles[2], indexes_of_new_triangles[1], c_neighbour)
+        n2 = (indexes_of_new_triangles[2], b_neighbour, indexes_of_new_triangles[0])
+        n3 = (a_neighbour, indexes_of_new_triangles[1], indexes_of_new_triangles[0])
+        new_neighbours = (n1, n2, n3)
+
+        #zmiana sasiadow dla nowo powstalych trojkatow z podzielonego trojkata
+        for idx, neigh in zip(indexes_of_new_triangles, new_neighbours):
+            neighbours[idx] = neigh
+
+        #zmiana sasiada dla trojkatow ktore kiedys sasiadowaly z podzielonym trojkatem na jego wycinki
+
+        abc_neigh = (a_neighbour, b_neighbour, c_neighbour)
+        flip_pairs = []
+        # indeksy nowych sąsiadów (małych trojkatow na ktory zostal podzielony trojkat), wystarczy odworocic indeksy nowych trojkatow
+        indexes_of_new_triangles.reverse()
+        for neighbour_abc_index, new_triangle in zip(abc_neigh, indexes_of_new_triangles):
+            if neighbour_abc_index is None:
+                continue
+            flip_pairs.append((new_triangle, neighbour_abc_index))
+
+            replace_neighbours(neighbours, neighbour_abc_index, triangle_idx, new_triangle)
+
+
+        # obracanie przekatnych
+        while flip_pairs:
+            t1, t2 = flip_pairs.pop()
+            if t2 is None:
+                continue
+            vertices1 = triangles[t1]
+            vertices2 = triangles[t2]
+            if should_flip(vertices, vertices1, vertices2):
+                # zamiania przekątnej
+                n1 = neighbours[t1]
+                i1 = n1.index(t2)
+                p = vertices1[i1]
+                a = vertices1[(i1+1)%3]
+                b = vertices1[(i1+2)%3]
+                n_bp = n1[(i1+1)%3]
+                n_ap = n1[(i1+2)%3]
+
+                n2 = neighbours[t2]
+                i2 = n2.index(t1)
+                q = vertices2[i2]
+                n_aq = n2[(i2+1)%3]
+                n_bq = n2[(i2+2)%3]
+
+                triangles[t1] = (p, a, q)
+                neighbours[t1] = (n_aq, t2, n_ap)
+
+                triangles[t2] = (q, b, p)
+                neighbours[t2] = (n_bp, t1, n_bq)
+
+                replace_neighbours(neighbours, n_bp, t1, t2)
+                replace_neighbours(neighbours, n_aq, t2, t1)
+
+                flip_pairs.append((t1, n_aq))
+                flip_pairs.append((t2, n_bq))
+    result = [
+        tri for i, tri in enumerate(triangles)
+        if active_triangles[i] and 0 not in tri and 1 not in tri and 2 not in tri
+    ]
+    return vertices, result
+
+
+
 
