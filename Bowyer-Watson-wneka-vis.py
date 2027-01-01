@@ -1,4 +1,5 @@
 from bitalg.visualizer.main import Visualizer
+from test_points import points_A, points_B, points_C, points_D
 import numpy as np
 
 epsilon = 1e-12
@@ -145,10 +146,7 @@ def bowyer_watson_wneka(points, vis=None):
 
 
 
-points = [
-    (1.2, 1.5), (3.4, 1.1), (5.8, 1.7), (8.2, 1.2),
-    (10.5, 2.4), (13.1, 1.5), (15.8, 2.1), (18.2, 1.3)
-]
+points = points_A
 vis = Visualizer()
 vis.axis_equal()
 
