@@ -1,4 +1,4 @@
-
+from bitalg.visualizer.main import Visualizer
 import numpy as np
 
 def in_circle(A, B, C, P):#sprawdzanie czy punkt nalezy do kola 
@@ -71,7 +71,7 @@ def bowyer_watson_wneka(points):
     triangles = [(n, n + 1, n + 2)]#poczatkowa triangulacja to jeden, poczatkowy trojkat
 
     for i in range(n):
-        bad_triangles = find_bad_triangels_On(vertices, triangles, vertices[i])
+        bad_triangles = find_bad_triangels_On(vertices, trles, vertices[i])
 
         edges_count = {}
 
