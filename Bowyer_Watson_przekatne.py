@@ -1,4 +1,4 @@
-import math
+import math, time
 
 EPS = 1e-12
 
@@ -128,6 +128,11 @@ def triangulation_flipping(points, triangle_finder, uniform_grid=False):
     free_indexes = []
     neighbours = [(None, None, None)]
 
+    # timery dla poszczegolnych etapów
+    time_triangle_find = 0.0
+    time_triangle_splitting = 0.0
+    time_edge_flipping = 0.0
+
     # uniform grid, to siatka w ktorej leza trojkaty
     # sluzy ona do dobrego wybrania trojkata poczatkowego
     # dzielimy obszar występowania punktow na prostakaty
@@ -137,12 +142,12 @@ def triangulation_flipping(points, triangle_finder, uniform_grid=False):
     # trojkata to używamy ostatnio dodanego
 
     if uniform_grid:
-        minx = min(x for x in points[0])
-        maxx = max(x for x in points[0])
-        miny = min(y for y in points[1])
-        maxy = max(y for y in points[1])
+        minx = min(x[0] for x in points)
+        maxx = max(x[0] for x in points)
+        miny = min(y[1] for y in points)
+        maxy = max(y[1] for y in points)
 
-        k = max(1, int(math.sqrt(len(points))))
+        k = max(1, int(math.sqrt(len(points)) / 20))
         cell_w = (maxx - minx) / k if maxx > minx else 1.0
         cell_h = (maxy - miny) / k if maxy > miny else 1.0
 
@@ -156,7 +161,9 @@ def triangulation_flipping(points, triangle_finder, uniform_grid=False):
         vertices.append(point)
         n += 1
 
-        # znalezienie trojkata zawierajacego punkt i leniwe usuniecie starego trojkata
+        # znalezienie trojkata zawierajacego punkt i leniwe usuniecie starego trojkata i pomiar czasu
+        timer0 = time.time()
+
         if uniform_grid:
             cx = max(0, min(k-1, int((point[0] - minx) / cell_w)))
             cy = max(0, min(k-1, int((point[1] - miny) / cell_h)))
@@ -166,6 +173,12 @@ def triangulation_flipping(points, triangle_finder, uniform_grid=False):
             triangle_idx = triangle_finder(vertices, triangles, active_triangles, neighbours, n, starting=start_idx)
         else:
             triangle_idx = triangle_finder(vertices, triangles, active_triangles, neighbours, n)
+
+        time_triangle_find += time.time() - timer0
+
+        # pomiar czasu tworzenia nowych trojkatow
+        timer1 = time.time()
+
         i1, i2, i3 = (i for i in triangles[triangle_idx])
         a_neighbour, b_neighbour, c_neighbour = neighbours[triangle_idx]
         active_triangles[triangle_idx] = False
@@ -218,7 +231,10 @@ def triangulation_flipping(points, triangle_finder, uniform_grid=False):
             last_idx = indexes_of_new_triangles[0]
             grid[cy][cx] = last_idx
 
-        # obracanie przekatnych
+        time_triangle_splitting += time.time() - timer1
+
+        # obracanie przekatnych i pomiar czasu
+        timer2 = time.time()
         while flip_pairs:
             t1, t2 = flip_pairs.pop()
             if t2 is None:
@@ -252,11 +268,14 @@ def triangulation_flipping(points, triangle_finder, uniform_grid=False):
 
                 flip_pairs.append((t1, n_aq))
                 flip_pairs.append((t2, n_bq))
+        time_edge_flipping += time.time() - timer2
     result = [
         tri for i, tri in enumerate(triangles)
         if active_triangles[i] and 0 not in tri and 1 not in tri and 2 not in tri
     ]
-    return vertices, result
+    return vertices, result, {"finding": time_triangle_find,
+                              "splitting": time_triangle_splitting,
+                              "delunay": time_edge_flipping}
 
 
 
