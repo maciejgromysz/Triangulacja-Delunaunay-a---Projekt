@@ -1,4 +1,6 @@
 edge flipping
+
+
 edge walk
 --
 circle.json
@@ -24,6 +26,8 @@ finding: 0.9640185832977295
 splitting: 0.05734729766845703
 delunay: 0.21009445190429688
 RAZEM: 1.2314603328704834
+
+
 uniform grid walk
 --
 circle.json
@@ -49,6 +53,8 @@ finding: 0.255570650100708
 splitting: 0.06198406219482422
 delunay: 0.23693037033081055
 RAZEM: 0.5544850826263428
+
+
 brute force
 --
 circle.json
