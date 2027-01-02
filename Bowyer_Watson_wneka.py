@@ -1,7 +1,7 @@
 from bitalg.visualizer.main import Visualizer
 import numpy as np
 
-def in_circle(A, B, C, P):#sprawdzanie czy punkt nalezy do kola 
+def in_circle(A, B, C, P):#sprawdzanie czy punkt nalezy do kola
     ax, ay = A[0] - P[0], A[1] - P[1]
     bx, by = B[0] - P[0], B[1] - P[1]
     cx, cy = C[0] - P[0], C[1] - P[1]
@@ -23,7 +23,7 @@ def in_circle(A, B, C, P):#sprawdzanie czy punkt nalezy do kola
         return D < -1e-12
 
 def initial_triangle(points):
-    #wyliczenie wsp. takiego prostokata, ktory obejmuje cala chmure punktow 
+    #wyliczenie wsp. takiego prostokata, ktory obejmuje cala chmure punktow
     #stworzenie takiego trojkta, ktoy obejmuje powyzszy prostkat
 
     min_x = min(p[0] for p in points)
@@ -65,13 +65,13 @@ def bowyer_watson_wneka(points):
     vertices.append(B)
     vertices.append(C)
     #dodanie wierzcolkow poczatkowego trojkata do listy wierzcholkow
-     
+
     n = len(points)
 
     triangles = [(n, n + 1, n + 2)]#poczatkowa triangulacja to jeden, poczatkowy trojkat
 
     for i in range(n):
-        bad_triangles = find_bad_triangels_On(vertices, trles, vertices[i])
+        bad_triangles = find_bad_triangels_On(vertices, triangles, vertices[i])
 
         edges_count = {}
 
@@ -85,7 +85,7 @@ def bowyer_watson_wneka(points):
         boundary = [edge
         for edge, count in edges_count.items()
         if count == 1]
-        for triangle in bad_triangles:#usuwamy zle trojkaty 
+        for triangle in bad_triangles:#usuwamy zle trojkaty
             triangles.remove(triangle)
 
         for a, b in boundary:#dodajemy nowe krawedzie

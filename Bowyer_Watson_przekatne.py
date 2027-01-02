@@ -1,4 +1,4 @@
-
+import math
 
 EPS = 1e-12
 
@@ -46,18 +46,22 @@ def is_inside(vertices, triangle, point, eps=EPS):
             return False, (i+2)%3
 
     return True, None
-def find_triangle_walk(vertices, triangles, active_triangles, neighbours, point):
+def find_triangle_walk(vertices, triangles, active_triangles, neighbours, point, starting=None):
     """
     funkcja sprawdza czy dany punkt znajduje sie wewnątrz trojkata
     jesli nie to przeskakuje do sasiadującego trójkąta który znajduje się
     po tej samej stronie tórjkąta co znajduje sie szukany punkt i sprawdza dalej
     """
     #przesukiwanie od tyłu aby uniknąc wielu nieaktywnych trojkatow
-    i = len(triangles)-1
-    while not active_triangles[i]:
-        i -= 1
-    triangle = triangles[i]
-    triangle_idx = i
+    if starting is None:
+        i = len(triangles)-1
+        while not active_triangles[i]:
+            i -= 1
+        triangle = triangles[i]
+        triangle_idx = i
+    else:
+        triangle = triangles[starting]
+        triangle_idx = starting
     found = False
     while not found:
         res, neighbour = is_inside(vertices, triangle, point)
@@ -65,6 +69,13 @@ def find_triangle_walk(vertices, triangles, active_triangles, neighbours, point)
             return triangle_idx
         triangle_idx = neighbours[triangle_idx][neighbour]
         triangle = triangles[triangle_idx]
+
+def find_triangle_naive(vertices, triangles, active_triangles, neighbours, point):
+    for i, triangle in enumerate(triangles):
+        if active_triangles[i]:
+            res, _ = is_inside(vertices, triangle, point)
+            if res:
+                return i
 
 def in_circle(A, B, C, P, eps=EPS):
     """sprawdzanie czy punkt nalezy do kola"""
@@ -100,7 +111,7 @@ def replace_neighbours(neighbours, tr_idx, old_n, new_n):
         neighbours[tr_idx] = (n0, n1, new_n)
 
 
-def triangulation_flipping(points):
+def triangulation_flipping(points, triangle_finder, uniform_grid=False):
     """
     vertices - punkty ktore sa rozwazane w triangulacji
     triangles - trojkaty które już są (ułożone przeciwnie do ruchu wskazówek zegara)
@@ -117,6 +128,27 @@ def triangulation_flipping(points):
     free_indexes = []
     neighbours = [(None, None, None)]
 
+    # uniform grid, to siatka w ktorej leza trojkaty
+    # sluzy ona do dobrego wybrania trojkata poczatkowego
+    # dzielimy obszar występowania punktow na prostakaty
+    # pozniej jako startowy trójkat dla walka wybieramy
+    # taki który lezy w odpoowiadajacej komórce siatki
+    # dla dodawanego punktu, jezeli nie mamy w tej komorce
+    # trojkata to używamy ostatnio dodanego
+
+    if uniform_grid:
+        minx = min(x for x in points[0])
+        maxx = max(x for x in points[0])
+        miny = min(y for y in points[1])
+        maxy = max(y for y in points[1])
+
+        k = max(1, int(math.sqrt(len(points))))
+        cell_w = (maxx - minx) / k if maxx > minx else 1.0
+        cell_h = (maxy - miny) / k if maxy > miny else 1.0
+
+        grid = [[None] * k for _ in range(k)]
+        last_idx = 0
+
     # glowny algorytm
     # dodawanie po jednym punkcie (przyrostowy algorytm)
     for point in points:
@@ -125,7 +157,15 @@ def triangulation_flipping(points):
         n += 1
 
         # znalezienie trojkata zawierajacego punkt i leniwe usuniecie starego trojkata
-        triangle_idx = find_triangle_walk(vertices, triangles, active_triangles, neighbours, n)
+        if uniform_grid:
+            cx = max(0, min(k-1, int((point[0] - minx) / cell_w)))
+            cy = max(0, min(k-1, int((point[1] - miny) / cell_h)))
+            start_idx = grid[cy][cx]
+            if start_idx is None:
+                start_idx = last_idx
+            triangle_idx = triangle_finder(vertices, triangles, active_triangles, neighbours, n, starting=start_idx)
+        else:
+            triangle_idx = triangle_finder(vertices, triangles, active_triangles, neighbours, n)
         i1, i2, i3 = (i for i in triangles[triangle_idx])
         a_neighbour, b_neighbour, c_neighbour = neighbours[triangle_idx]
         active_triangles[triangle_idx] = False
@@ -174,6 +214,9 @@ def triangulation_flipping(points):
 
             replace_neighbours(neighbours, neighbour_abc_index, triangle_idx, new_triangle)
 
+        if uniform_grid:
+            last_idx = indexes_of_new_triangles[0]
+            grid[cy][cx] = last_idx
 
         # obracanie przekatnych
         while flip_pairs:
